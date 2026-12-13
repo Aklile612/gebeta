@@ -1,7 +1,217 @@
 @import "tailwindcss";
+@import "@nuxt/ui";
 @plugin "daisyui";
 
+/* ------------------------------------------------------------------
+   Gebeta design tokens: a recipe journal on cream paper.
+   Indigo is the only cool colour and owns type, links and filled
+   buttons. Honey, orange, sage and sand live in blobs, illustrations
+   and outlined actions.
+------------------------------------------------------------------- */
+@theme {
+  --color-ink: #000000;
+  --color-paper: #fbf9f6;
+  --color-card: #ffffff;
+  --color-line: #e7dfd2;
+  --color-muted: #5c544a;
+  --color-indigo: #234386;
+  --color-indigo-dark: #182f60;
+  --color-sky: #6aa8dc;
+  --color-orange: #ed7328;
+  --color-orange-dark: #b9520f;
+  --color-honey: #ffc400;
+  --color-sand: #d2b68c;
+  --color-sage: #a2d3a6;
+
+  --font-display: "Bebas Neue", "Oswald", Impact, sans-serif;
+  --font-script: "Caveat", cursive;
+  --font-label: "Jost", "Futura", ui-sans-serif, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 8px;
+  --radius-tag: 16px;
+  --radius-btn: 32px;
+  --shadow-card: -14px 10px 49px 0 rgba(0, 0, 0, 0.16);
+  --shadow-soft: 0 20px 27px 0 rgba(0, 0, 0, 0.05);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-    color: black; /* ← this makes all text white */
-    background-color: #FAE3CD;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Headlines: condensed, all caps, indigo, slightly open tracking */
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-synthesis: none;
+  text-transform: uppercase;
+  line-height: 0.92;
+  letter-spacing: 0.04em;
+  color: var(--color-indigo);
+}
+
+::selection {
+  background: var(--color-honey);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-orange);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
+}
+
+/* ------------------------------------------------------------------
+   Shared pieces
+------------------------------------------------------------------- */
+.g-wrap {
+  width: min(1200px, 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+/* the handwritten line that sits under a headline */
+.g-script {
+  display: block;
+  font-family: var(--font-script);
+  font-weight: 500;
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+  line-height: 1.1;
+  color: var(--color-indigo);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* small tracked caps: nav, tags, meta */
+.g-caps {
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.g-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-tag);
+  background: #fff;
+  color: var(--color-indigo);
+  font-family: var(--font-label);
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.g-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0 2rem;
+  border-radius: var(--radius-btn);
+  font-family: var(--font-label);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.g-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.g-btn-primary {
+  background: var(--color-indigo);
+  color: #fff;
+}
+.g-btn-primary:hover:not(:disabled) { background: var(--color-indigo-dark); }
+
+/* outlined orange: the secondary, "go and look" action */
+.g-btn-ghost {
+  border: 2px solid var(--color-orange);
+  color: var(--color-orange-dark);
+  background: transparent;
+}
+.g-btn-ghost:hover { background: var(--color-orange); color: #fff; }
+
+/* white fill, for use on indigo or orange bands */
+.g-btn-light {
+  background: #fff;
+  color: var(--color-indigo);
+}
+.g-btn-light:hover { background: var(--color-paper); }
+
+/* Form fields */
+.g-field {
+  display: block;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #d9cfbf;
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 1rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.g-field::placeholder { color: rgba(0, 0, 0, 0.4); }
+.g-field:hover { border-color: #bfb19b; }
+.g-field:focus {
+  outline: none;
+  border-color: var(--color-indigo);
+  box-shadow: 0 0 0 3px rgba(35, 67, 134, 0.15);
+}
+.g-field[aria-invalid="true"] { border-color: var(--color-orange); }
+
+.g-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-family: var(--font-label);
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--color-indigo);
+}
+
+.g-error {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--color-orange-dark);
+  font-size: 0.875rem;
+}
+
+/* White card on the cream page */
+.g-card {
+  background: #fff;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Recipe photo frame */
+.g-photo {
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
