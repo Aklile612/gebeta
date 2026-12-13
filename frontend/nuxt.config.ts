@@ -23,6 +23,11 @@ export default defineNuxtConfig({
   lucide: {
     namePrefix: 'Icon'
   },
+  // Server-only. Set NUXT_HASURA_ADMIN_SECRET (and optionally NUXT_HASURA_URL) in .env.
+  runtimeConfig: {
+    hasuraUrl: 'https://gebeta-app.hasura.app/v1/graphql',
+    hasuraAdminSecret: '',
+  },
   compatibilityDate: '2025-07-21',
   devtools: { enabled: true },
   ssr: true,
