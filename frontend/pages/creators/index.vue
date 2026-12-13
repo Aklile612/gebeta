@@ -1,92 +1,124 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRuntimeConfig } from '#imports'
-
+const gql = useGraphql()
 const loading = ref(true)
 const errorMessage = ref('')
 const users = ref([])
-const config = useRuntimeConfig()
-
-const GRAPHQL_URL = config.public?.graphqlUrl || 'https://gebeta-app.hasura.app/v1/graphql'
-const HASURA_ADMIN_SECRET = '5zghjagw4B9BsAy7grRxTOxrtrL6o5ivzSSPuXpwW4z1AXyS5hN3xo06T4HEBllw'
+const q = ref('')
 
 const QUERY = `
-  query AllRecipeCreators {
-    users(order_by: { full_name: asc }) {
+  query AllCooks {
+    users(order_by: {recipes_aggregate: {count: desc}}) {
       id
       full_name
-      recipes_aggregate {
-        aggregate {
-          count
-        }
-      }
+      recipes_aggregate { aggregate { count } }
     }
   }
 `
 
+const shown = computed(() => {
+  const t = q.value.trim().toLowerCase()
+  return t ? users.value.filter(u => (u.full_name || '').toLowerCase().includes(t)) : users.value
+})
+const count = u => u.recipes_aggregate?.aggregate?.count || 0
+
 onMounted(async () => {
   try {
-    const headers = { 
-      'Content-Type': 'application/json',
-      'x-hasura-admin-secret': HASURA_ADMIN_SECRET 
-    }
-
-    const res = await fetch(GRAPHQL_URL, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ query: QUERY })
-    })
-    
-    const data = await res.json()
-    if (data.errors) {
-      throw new Error(data.errors?.[0]?.message || 'Failed to load users')
-    }
-    users.value = data.data?.users || []
+    const data = await gql(QUERY)
+    users.value = data?.users || []
   } catch (err) {
-    errorMessage.value = err?.message || 'Unexpected error loading users'
+    errorMessage.value = err?.message || 'Could not load cooks.'
   } finally {
     loading.value = false
   }
 })
+
+useHead({ title: 'Cooks | Gebeta' })
 </script>
 
 <template>
-  <div class="pt-[70px] pb-[20px] min-h-screen" style="background-color:#FAE3CD;">
-    <div class="max-w-[1200px] mx-auto px-4">
-      <div class="text-center mb-6">
-        <h1 class="text-3xl font-bold">All Recipe Creators</h1>
-        <p class="text-muted">Browse contributors from our community</p>
+  <div class="page">
+    <div class="g-wrap">
+      <header class="top">
+        <h1>Cooks</h1>
+        <p class="g-script">the people behind the plates</p>
+        <p class="sub">The people who put their recipes on the table. Open a cook to see everything they've shared.</p>
+      </header>
+
+      <div class="search">
+        <IconSearch class="w-5 h-5 icon" aria-hidden="true" />
+        <label for="cook-search" class="sr-only">Find a cook</label>
+        <input id="cook-search" v-model="q" type="search" placeholder="Find a cook by name" autocomplete="off" />
       </div>
 
-      <div v-if="loading && users.length === 0" class="text-center text-orange-400 text-2xl py-10">
-        Loading creators…
+      <div v-if="loading" class="cooks-grid" aria-busy="true">
+        <div v-for="i in 6" :key="i" class="cook ghost" />
       </div>
-      <div v-else-if="errorMessage && users.length === 0" class="text-center text-red-500 py-10">
-        {{ errorMessage }}
-      </div>
+      <p v-else-if="errorMessage" class="note">Cooks didn't load ({{ errorMessage }}). Refresh the page to try again.</p>
+      <p v-else-if="!shown.length" class="note">
+        {{ users.length ? 'No cook by that name.' : 'No cooks yet.' }}
+      </p>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div 
-          v-for="user in users" 
-          :key="user.id" 
-          class="card bg-white shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-        >
-          <div class="card-body p-4 text-center">
-            <div class="w-16 h-16 bg-orange-500 rounded-full flex items-center justify-center mx-auto mb-3 text-white font-bold text-xl">
-              {{ user.full_name ? user.full_name.charAt(0).toUpperCase() : 'U' }}
-            </div>
-            
-            <h2 class="card-title justify-center text-sm font-bold">{{ user.full_name || 'Unknown User' }}</h2>
-            <p class="text-xs text-muted">
-              {{ user.recipes_aggregate?.aggregate?.count || 0 }} Recipes
-            </p>
-            
-            <button class="mt-2 text-sm bg-orange-300 hover:bg-orange-500 text-gray-800 hover:text-white font-medium py-1 px-3 rounded-md transition-all">
-              View Recipes
-            </button>
-          </div>
-        </div>
-      </div>
+      <ul v-else class="cooks-grid">
+        <li v-for="u in shown" :key="u.id">
+          <NuxtLink :to="`/creators/${u.id}`" class="cook">
+            <CookAvatar :name="u.full_name" :seed="u.id" size="3.5rem" />
+            <span class="who">
+              <span class="name">{{ u.full_name || 'Home cook' }}</span>
+              <span class="count">{{ count(u) }} {{ count(u) === 1 ? 'recipe' : 'recipes' }}</span>
+            </span>
+            <IconArrowUpRight class="w-5 h-5 go" aria-hidden="true" />
+          </NuxtLink>
+        </li>
+      </ul>
     </div>
   </div>
 </template>
+
+<style scoped>
+.page { padding: 8rem 0 7rem; }
+h1 { font-size: clamp(3rem, 8vw, 6rem); line-height: 0.95; }
+.top .g-script { margin-top: 0.4rem; }
+.top .sub { margin-top: 1rem; max-width: 34rem; color: rgba(0, 0, 0, 0.75); font-size: 1.1rem; }
+.search {
+  position: relative;
+  max-width: 30rem;
+  margin: 2rem 0 2.5rem;
+}
+.search .icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: rgba(0, 0, 0, 0.55); }
+.search input {
+  width: 100%;
+  padding: 0.85rem 1rem 0.85rem 2.8rem;
+  border-radius: 999px;
+  background: var(--color-card);
+  border: 1.5px solid rgba(0, 0, 0, 0.15);
+  outline: none;
+}
+.search input:focus { border-color: var(--color-ink); }
+.cooks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+.cook {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  min-height: 5.8rem;
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.cook:hover { transform: translateY(-3px); }
+.who { display: grid; flex: 1; min-width: 0; }
+.name { font-family: var(--font-display); font-size: 1.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-indigo); line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { font-family: var(--font-label); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--color-muted); }
+.go { color: var(--color-indigo); }
+.cook:hover .go { color: var(--color-orange); }
+.ghost { box-shadow: none; background: rgba(0, 0, 0, 0.05); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+.note { padding: 2rem 0; color: rgba(0, 0, 0, 0.75); }
+@media (max-width: 900px) { .cooks-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .page { padding-top: 6.5rem; } .cooks-grid { grid-template-columns: 1fr; } }
+</style>
