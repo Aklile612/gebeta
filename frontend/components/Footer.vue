@@ -1,45 +1,111 @@
-
-
-
 <template>
-    <footer class="footer sm:footer-horizontal bg-base-200 text-base-content p-10">
-    <aside>
-      <svg
-        width="50"
-        height="50"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-        fill-rule="evenodd"
-        clip-rule="evenodd"
-        class="fill-current">
-        <path
-          d="M22.672 15.226l-2.432.811.841 2.515c.33 1.019-.209 2.127-1.23 2.456-1.15.325-2.148-.321-2.463-1.226l-.84-2.518-5.013 1.677.84 2.517c.391 1.203-.434 2.542-1.831 2.542-.88 0-1.601-.564-1.86-1.314l-.842-2.516-2.431.809c-1.135.328-2.145-.317-2.463-1.229-.329-1.018.211-2.127 1.231-2.456l2.432-.809-1.621-4.823-2.432.808c-1.355.384-2.558-.59-2.558-1.839 0-.817.509-1.582 1.327-1.846l2.433-.809-.842-2.515c-.33-1.02.211-2.129 1.232-2.458 1.02-.329 2.13.209 2.461 1.229l.842 2.515 5.011-1.677-.839-2.517c-.403-1.238.484-2.553 1.843-2.553.819 0 1.585.509 1.85 1.326l.841 2.517 2.431-.81c1.02-.33 2.131.211 2.461 1.229.332 1.018-.21 2.126-1.23 2.456l-2.433.809 1.622 4.823 2.433-.809c1.242-.401 2.557.484 2.557 1.838 0 .819-.51 1.583-1.328 1.847m-8.992-6.428l-5.01 1.675 1.619 4.828 5.011-1.674-1.62-4.829z"></path>
-      </svg>
-      <p>
-        Fresh Foods Recipe Agacncy
-        <br />
-        Providing reliable tech since 1992
-      </p>
-    </aside>
-    <nav>
-      <h6 class="footer-title">Services</h6>
-      <a class="link link-hover">Hotel</a>
-      <a class="link link-hover">Restorants</a>
-      <a class="link link-hover">Cafe</a>
-      
-    </nav>
-    <nav>
-      <h6 class="footer-title">Company</h6>
-      <a class="link link-hover">About us</a>
-      <a class="link link-hover">Contact</a>
-      <a class="link link-hover">Jobs</a>
-    </nav>
-    <nav>
-      <h6 class="footer-title">Legal</h6>
-      <a class="link link-hover">Terms of use</a>
-      <a class="link link-hover">Privacy policy</a>
-      <a class="link link-hover">Cookie policy</a>
-    </nav>
+  <footer class="site-footer">
+    <Wave color="var(--color-indigo)" :variant="1" />
+    <div class="band">
+      <Botanical kind="olive" class="art art-olive" />
+
+      <div class="g-wrap inner">
+        <div class="about">
+          <Logo light />
+          <p class="g-script tag">Written down, so it gets cooked again.</p>
+          <p class="blurb">Recipes from people who cook them, laid out so you can too.</p>
+          <NuxtLink to="/addRecipe" class="g-btn g-btn-light">Share a recipe</NuxtLink>
+        </div>
+
+        <nav aria-label="Footer" class="cols">
+          <div>
+            <p class="col-title">Cook</p>
+            <NuxtLink to="/recipes">All recipes</NuxtLink>
+            <NuxtLink :to="{ path: '/recipes', query: { q: 'spaghetti' } }">Pasta</NuxtLink>
+            <NuxtLink :to="{ path: '/recipes', query: { q: 'salad' } }">Salads</NuxtLink>
+            <NuxtLink :to="{ path: '/recipes', query: { q: 'cake' } }">Baking</NuxtLink>
+          </div>
+          <div>
+            <p class="col-title">Share</p>
+            <NuxtLink to="/addRecipe">Share a recipe</NuxtLink>
+            <NuxtLink to="/creators">Browse cooks</NuxtLink>
+          </div>
+          <div>
+            <p class="col-title">Account</p>
+            <NuxtLink to="/login">Log in</NuxtLink>
+            <NuxtLink to="/register">Create an account</NuxtLink>
+          </div>
+        </nav>
+      </div>
+
+      <p class="giant" aria-hidden="true">Gebeta</p>
+
+      <div class="g-wrap legal">
+        <span>© {{ new Date().getFullYear() }} Gebeta</span>
+        <span>Premium recipes are paid securely through Chapa.</span>
+      </div>
+    </div>
   </footer>
 </template>
-  
+
+<style scoped>
+.site-footer { margin-top: 4rem; }
+.band {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-indigo);
+  color: #fff;
+}
+.inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.2fr 2fr;
+  gap: 3rem;
+  padding: 3rem 0 2rem;
+}
+.about { display: grid; justify-items: start; gap: 1rem; }
+.tag { color: #fff; font-size: 1.9rem; max-width: 18ch; }
+.blurb { max-width: 22rem; color: rgba(255, 255, 255, 0.75); margin-bottom: 0.5rem; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+.cols > div { display: grid; align-content: start; gap: 0.75rem; }
+.col-title {
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--color-sky);
+  margin-bottom: 0.25rem;
+}
+.cols a { color: #fff; width: fit-content; text-underline-offset: 4px; }
+.cols a:hover { text-decoration: underline; }
+.giant {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: clamp(6rem, 24vw, 22rem);
+  line-height: 0.8;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.1);
+  margin: 1rem 0 -0.06em;
+  user-select: none;
+}
+.legal {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.25rem 0 2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  font-family: var(--font-label);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.65);
+}
+.art { position: absolute; color: var(--color-sky); opacity: 0.55; }
+.art-olive { width: 300px; right: -60px; top: 1rem; transform: rotate(-8deg); }
+.art-wheat { width: 120px; left: 46%; bottom: -40px; transform: rotate(12deg); }
+@media (max-width: 860px) {
+  .inner { grid-template-columns: 1fr; }
+  .cols { grid-template-columns: repeat(2, 1fr); }
+  .art-olive { width: 200px; right: -80px; }
+  .art-wheat { display: none; }
+}
+</style>
