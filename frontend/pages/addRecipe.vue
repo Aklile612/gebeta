@@ -56,7 +56,7 @@ const schema = yup.object({
 })
 
 // Form setup with enhanced initial values
-const { handleSubmit, errors, values, setFieldValue, meta, touched, resetForm } = useForm({
+const { handleSubmit, errors, values, setFieldValue, meta, submitCount, resetForm } = useForm({
   validationSchema: schema,
   initialValues: {
     title: '',
@@ -74,6 +74,10 @@ const { handleSubmit, errors, values, setFieldValue, meta, touched, resetForm } 
 })
 
 const isFormValid = computed(() => meta.value.valid)
+// Errors show once someone has tried to publish, not while they are still typing
+const err = (key) => (submitCount.value > 0 ? errors.value[key] : '')
+
+useHead({ title: 'Share a recipe | Gebeta' })
 const isSubmitting = ref(false)
 
 // Enhanced field arrays with auto-focus on new items
@@ -194,27 +198,15 @@ const onSubmit = handleSubmit(
         formData.append('image', file)
       })
 
-      // Check localStorage directly
-      const tokenFromStorage = localStorage.getItem('token')
-      console.log('Token from localStorage:', tokenFromStorage)
-      
       // Reload token from localStorage to ensure it's current
       authStore.loadToken()
-      
-      // Check if token exists, redirect to login if not
-      console.log('Auth store token:', authStore.token)
-      console.log('Is authenticated:', authStore.isAuthenticated)
-      
-      // Use token from store or localStorage as fallback
-      const tokenToUse = authStore.token || tokenFromStorage
-      
+      const tokenToUse = authStore.token || localStorage.getItem('token')
+
       if (!tokenToUse) {
-        alert('Please login first to submit a recipe.')
+        toast.add({ title: 'Log in to share a recipe', description: 'Your recipe is still here. Log in, then come back to publish it.', color: 'warning' })
         router.push('/login')
         return
       }
-
-      console.log('Using token:', tokenToUse)
 
       // Make API call with authentication
       const response = await $fetch('http://localhost:8081/add_recipes', {
@@ -225,14 +217,10 @@ const onSubmit = handleSubmit(
         body: formData
       })
       
-      console.log('Recipe submitted successfully:', response)
-      alert("Recipe submitted successfully!")
-      // Show success toast
       toast.add({
-        title: "Success!",
-        description: "Recipe saved successfully!",
-        color: "green",
-        timeout: 5000
+        title: 'Recipe published',
+        description: 'It\'s now on the recipes page.',
+        color: 'success',
       })
       
       resetForm()
@@ -247,17 +235,15 @@ const onSubmit = handleSubmit(
 
       // Show error toast with server detail if present
       toast.add({
-        title: `Error${status ? ` ${status}` : ''}`,
-        description: `${apiError}${detail ? `: ${detail}` : ''}`,
-        color: 'red',
-        timeout: 6000
+        title: 'Recipe not published',
+        description: `${apiError}${detail ? `: ${detail}` : ''}${status ? ` (error ${status})` : ''}`,
+        color: 'error',
       })
     } finally {
       isSubmitting.value = false
     }
   },
   (errors) => {
-    console.log('Validation errors:', errors)
     // Enhanced error scrolling
     const firstErrorKey = Object.keys(errors)[0]
     if (firstErrorKey) {
@@ -266,7 +252,7 @@ const onSubmit = handleSubmit(
       // Handle array fields
       if (firstErrorKey.includes('[')) {
         const [fieldName, index] = firstErrorKey.split(/[[\]]/).filter(Boolean)
-        selector = `[name="${fieldName}_${index}"]`
+        selector = `[name^="${fieldName}_${index}"]`
       }
       
       const errorElement = document.querySelector(selector)
@@ -281,19 +267,6 @@ const onSubmit = handleSubmit(
   }
 )
 
-// Debug helpers
-watch(values, (newVal) => {
-  console.log('Form values updated:', JSON.parse(JSON.stringify(newVal)))
-}, { deep: true })
-
-const logFormState = () => {
-  console.log('Current form state:', {
-    ...values,
-    priceType: typeof values.price,
-    isPremium: values.isPremium,
-    images: values.images.map(f => f.name)
-  })
-}
 const handlePriceInput = (event) => {
   const value = event.target.value
   // Convert to number if not empty, otherwise set to null
@@ -301,303 +274,445 @@ const handlePriceInput = (event) => {
 }
 </script>
 
-<template>
-  <div class="min-h-screen pt-[70px] bg-[#fae3cd] py-8 px-4">
-    <div class="max-w-3xl mx-auto">
-      <!-- Header -->
-      <div class="mb-6">
-        <NuxtLink to="/" class="flex items-center text-gray-700 hover:text-orange-500 mb-2">
-          <IconChevronLeft class="mr-1" />
-          <span class="text-sm font-medium">Back</span>
-        </NuxtLink>
-        <h1 class="text-2xl font-bold text-gray-800">Create New Recipe</h1>
-        <p class="text-gray-600">Share your culinary creation with the community</p>
-      </div>
 
-      <!-- Form -->
-      <form @submit.prevent="onSubmit" class="bg-white rounded-lg shadow-md p-6">
-        <!-- Basic Information Section -->
-        <section class="mb-8">
-          <h2 class="text-lg font-bold mb-4 pb-2 border-b border-gray-200">Basic Information</h2>
-          
-          <!-- Recipe Title -->
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-1">Recipe Title*</label>
-            <input 
+<template>
+  <div class="page">
+    <div class="g-wrap layout">
+      <header class="intro">
+        <NuxtLink to="/" class="back"><IconArrowLeft class="w-4 h-4" /> Home</NuxtLink>
+        <h1>Share a recipe</h1>
+        <p>Write it the way you'd explain it to a friend in your kitchen. Amounts, order, the small things that make it work.</p>
+        <p class="req">Fields marked * are required.</p>
+      </header>
+
+      <form class="form" novalidate @submit.prevent="onSubmit">
+        <!-- Basics -->
+        <section class="fblock" aria-labelledby="s-basics">
+          <h2 id="s-basics">The basics</h2>
+
+          <div>
+            <label for="title" class="g-label">Recipe name *</label>
+            <input
+              id="title"
               name="title"
-              v-model="values.title" 
+              v-model="values.title"
               @input="setFieldValue('title', $event.target.value)"
-              placeholder="e.g., Grandma's Chocolate Chip Cookies" 
-              class="w-full px-3 py-2 border bg-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+              placeholder="e.g. Grandma's lasagna"
+              class="g-field"
+              :aria-invalid="!!err('title')"
             />
-            <span class="text-red-500 text-xs mt-1" v-if="touched?.title && errors.title">{{ errors.title }}</span>
+            <span v-if="err('title')" class="g-error">{{ err('title') }}</span>
           </div>
-          
-          <!-- Description -->
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-gray-700 mb-1">Description*</label>
+
+          <div>
+            <label for="description" class="g-label">Short description *</label>
             <textarea
-            name="description" 
+              id="description"
+              name="description"
               v-model="values.description"
-              @input="setFieldValue('description', $event.target.value)" 
-              placeholder="Tell us about your recipe..." 
+              @input="setFieldValue('description', $event.target.value)"
+              placeholder="What is it, and when do you make it?"
               rows="3"
-              class="w-full px-3 py-2 border border-gray-300 bg-white rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-            ></textarea>
-            <span class="text-red-500 text-xs mt-1" v-if="touched?.description && errors.description">{{ errors.description }}</span>
+              class="g-field"
+              :aria-invalid="!!err('description')"
+            />
+            <span v-if="err('description')" class="g-error">{{ err('description') }}</span>
           </div>
-          
-          <!-- Category & Difficulty -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+
+          <div class="two">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Category*</label>
+              <label for="category" class="g-label">Category *</label>
               <select
-              name="category" 
+                id="category"
+                name="category"
                 v-model="values.category"
-                @input="setFieldValue('category', $event.target.value)" 
-                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                @input="setFieldValue('category', $event.target.value)"
+                class="g-field"
+                :aria-invalid="!!err('category')"
               >
-                <option value="">Select category</option>
+                <option value="">Choose one</option>
                 <option value="breakfast">Breakfast</option>
                 <option value="lunch">Lunch</option>
                 <option value="dinner">Dinner</option>
                 <option value="dessert">Dessert</option>
                 <option value="snack">Snack</option>
               </select>
-              <span class="text-red-500 text-xs mt-1" v-if="touched?.category && errors.category">{{ errors.category }}</span>
+              <span v-if="err('category')" class="g-error">{{ err('category') }}</span>
             </div>
-            
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Difficulty*</label>
-              <select
-                name="difficulty"
-                @input="setFieldValue('difficulty', $event.target.value)" 
-                v-model="values.difficulty" 
-                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-              >
-                <option value="">Select difficulty</option>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-              <span class="text-red-500 text-xs mt-1" v-if="touched?.difficulty && errors.difficulty">{{ errors.difficulty }}</span>
-            </div>
-          </div>
-          
-          <!-- Prep & Cook Time -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Prep Time (minutes)*</label>
-              <input
-                name="prepTime" 
-                v-model="values.prepTime"
-                @input="setFieldValue('prepTime', Number($event.target.value))" 
-                type="number" 
-                min="1"
-                class="w-full px-3 py-2 border bg-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-              <span class="text-red-500 text-xs mt-1" v-if="touched?.prepTime && errors.prepTime">{{ errors.prepTime }}</span>
-            </div>
-            
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Cook Time (minutes)*</label>
-              <input
-              name="cookTime" 
-                @input="setFieldValue('cookTime', Number($event.target.value))"
-                v-model="values.cookTime" 
-                type="number" 
-                min="1"
-                class="w-full px-3 py-2 border bg-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-              <span class="text-red-500 text-xs mt-1" v-if="touched?.cookTime && errors.cookTime">{{ errors.cookTime }}</span>
-            </div>
-          </div>
-        </section>
 
-        <!-- Recipe Images Section -->
-        <section class="mb-8">
-          <h2 class="text-lg font-bold mb-4 pb-2 border-b border-gray-200">Recipe Images</h2>
-          <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-            <div class="flex flex-col items-center justify-center">
-              <svg class="w-12 h-12 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-              </svg>
-              <p class="text-sm text-gray-500 mb-2">Drag & drop images or click to browse</p>
-              <p class="text-xs text-gray-400 mb-4">Support: JPG, PNG (Max 5MB each)</p>
-              <input type="file"
-                multiple
-                accept="image/jpeg,image/png"
-                @change="handleImageUpload"
-                class="hidden"
-                id="image-upload"
-                ref="fileInput"
-              />
-              <label for="image-upload" class="px-4 py-2 bg-orange-500 text-white rounded-md cursor-pointer hover:bg-orange-600 transition">
-                Choose Files
-              </label>
-            </div>
-            <span class="text-red-500 text-xs mt-2" v-if="touched?.images && errors.images">{{ errors.images }}</span>
-            <!-- Image Preview Thumbnails -->
-            <div v-if="imagePreviews.length" class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-4">
-              <div
-                v-for="(image, index) in imagePreviews"
-                :key="index"
-                class="relative border rounded overflow-hidden"
-              >
-                <img :src="image.url" :alt="image.name" class="w-full h-32 object-cover" />
-                <button
-                  type="button"
-                  @click="removeImage(index)"
-                  class="absolute top-1 right-1 bg-white rounded-full p-1 shadow hover:bg-gray-100"
-                >
-                  <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+            <div>
+              <span id="difficulty-label" class="g-label">Difficulty *</span>
+              <div class="seg" role="radiogroup" aria-labelledby="difficulty-label">
+                <label v-for="d in ['easy', 'medium', 'hard']" :key="d" class="seg-opt" :class="{ on: values.difficulty === d }">
+                  <input
+                    type="radio"
+                    name="difficulty"
+                    :value="d"
+                    :checked="values.difficulty === d"
+                    class="sr-only"
+                    @change="setFieldValue('difficulty', d)"
+                  />
+                  {{ d[0].toUpperCase() + d.slice(1) }}
+                </label>
               </div>
+              <span v-if="err('difficulty')" class="g-error">{{ err('difficulty') }}</span>
             </div>
+          </div>
 
+          <div class="two">
+            <div>
+              <label for="prepTime" class="g-label">Prep time, minutes *</label>
+              <input
+                id="prepTime"
+                name="prepTime"
+                v-model="values.prepTime"
+                @input="setFieldValue('prepTime', Number($event.target.value))"
+                type="number"
+                min="1"
+                inputmode="numeric"
+                class="g-field"
+                :aria-invalid="!!err('prepTime')"
+              />
+              <span v-if="err('prepTime')" class="g-error">{{ err('prepTime') }}</span>
+            </div>
+            <div>
+              <label for="cookTime" class="g-label">Cook time, minutes *</label>
+              <input
+                id="cookTime"
+                name="cookTime"
+                v-model="values.cookTime"
+                @input="setFieldValue('cookTime', Number($event.target.value))"
+                type="number"
+                min="1"
+                inputmode="numeric"
+                class="g-field"
+                :aria-invalid="!!err('cookTime')"
+              />
+              <span v-if="err('cookTime')" class="g-error">{{ err('cookTime') }}</span>
+            </div>
           </div>
         </section>
 
-        <!-- Ingredients Section -->
-        <section class="mb-8">
-          <h2 class="text-lg font-bold mb-4 pb-2 border-b border-gray-200">Ingredients</h2>
-          <div class="space-y-3">
-            <div v-for="(ingredient, idx) in ingredientFields" :key="ingredient.key" class="flex items-center gap-3">
+        <!-- Photos -->
+        <section class="fblock" aria-labelledby="s-photos">
+          <h2 id="s-photos">Photos *</h2>
+          <p class="help">Up to 5 photos, JPG or PNG, 5 MB each. The first one is the cover.</p>
+
+          <label for="image-upload" class="drop">
+            <IconImagePlus class="w-8 h-8" aria-hidden="true" />
+            <span class="drop-main">Choose photos</span>
+            <span class="drop-sub">{{ imagePreviews.length }} of 5 added</span>
+          </label>
+          <input
+            id="image-upload"
+            ref="fileInput"
+            type="file"
+            multiple
+            accept="image/jpeg,image/png"
+            class="sr-only"
+            @change="handleImageUpload"
+          />
+          <span v-if="fileError" class="g-error">{{ fileError }}</span>
+          <span v-else-if="err('images')" class="g-error">{{ err('images') }}</span>
+
+          <ul v-if="imagePreviews.length" class="previews">
+            <li v-for="(image, index) in imagePreviews" :key="image.url" class="preview">
+              <img :src="image.url" :alt="image.name" />
+              <span v-if="index === 0" class="cover">Cover</span>
+              <button type="button" class="remove" :aria-label="`Remove ${image.name}`" @click="removeImage(index)">
+                <IconX class="w-4 h-4" />
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Ingredients -->
+        <section class="fblock" aria-labelledby="s-ing">
+          <h2 id="s-ing">Ingredients *</h2>
+          <ul class="rows">
+            <li v-for="(ingredient, idx) in ingredientFields" :key="ingredient.key" class="row">
+              <label :for="`ing-q-${idx}`" class="sr-only">Amount for ingredient {{ idx + 1 }}</label>
               <input
+                :id="`ing-q-${idx}`"
+                :name="`ingredients_${idx}_quantity`"
+                v-model="values.ingredients[idx].quantity"
+                @input="setFieldValue(`ingredients[${idx}].quantity`, $event.target.value)"
+                placeholder="Amount"
+                class="g-field qty"
+              />
+              <label :for="`ing-n-${idx}`" class="sr-only">Ingredient {{ idx + 1 }}</label>
+              <input
+                :id="`ing-n-${idx}`"
                 :name="`ingredients_${idx}_name`"
                 v-model="values.ingredients[idx].name"
                 @input="setFieldValue(`ingredients[${idx}].name`, $event.target.value)"
-                placeholder="Ingredient name"
-                class="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-              <input
-                :name="`ingredients_${idx}_quantity`"
-                @input="setFieldValue(`ingredients[${idx}].quantity`, $event.target.value)"
-                v-model="values.ingredients[idx].quantity"
-                placeholder="Quantity"
-                class="w-1/3 px-3 py-2 border bg-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                placeholder="Ingredient"
+                class="g-field ingredient-name-input"
               />
               <button
                 type="button"
+                class="icon-btn"
+                :aria-label="`Remove ingredient ${idx + 1}`"
+                :disabled="ingredientFields.length === 1"
                 @click="removeIngredient(idx)"
-                class="text-red-500 hover:text-red-700"
               >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                </svg>
+                <IconTrash2 class="w-4 h-4" />
               </button>
-            </div>
-            <button
-              type="button"
-              @click="addIngredient({ name: '', quantity: '' })"
-              class="flex items-center text-orange-500 hover:text-orange-700 mt-2"
-            >
-              <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-              </svg>
-              Add ingredient
-            </button>
-            <span class="text-red-500 text-xs mt-1" v-if="touched?.ingredients && errors.ingredients">{{ errors.ingredients }}</span>
-          </div>
+            </li>
+          </ul>
+          <span v-if="submitCount > 0 && Object.keys(errors).some(k => k.startsWith('ingredients'))" class="g-error">Fill in every ingredient and amount, or remove empty rows.</span>
+          <button type="button" class="add" @click="addNewIngredient"><IconPlus class="w-4 h-4" /> Add ingredient</button>
         </section>
 
-        <!-- Preparation Steps Section -->
-        <section class="mb-8">
-          <h2 class="text-lg font-bold mb-4 pb-2 border-b border-gray-200">Preparation Steps</h2>
-          <div class="space-y-3">
-            <div v-for="(step, idx) in stepFields" :key="step.key" class="flex gap-3">
-              <div class="flex-1">
-                <div class="flex items-start">
-                  <span class="mt-2 mr-2 font-bold text-gray-500">{{ idx + 1 }}.</span>
-                  <textarea
-                    :name="`steps_${idx}_description`"
-                    @input="setFieldValue(`steps[${idx}].description`, $event.target.value)"
-                    v-model="values.steps[idx].description"
-                    placeholder="Describe this step..."
-                    rows="2"
-                    class="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  ></textarea>
-                </div>
-              </div>
+        <!-- Steps -->
+        <section class="fblock" aria-labelledby="s-steps">
+          <h2 id="s-steps">Method *</h2>
+          <ol class="rows">
+            <li v-for="(step, idx) in stepFields" :key="step.key" class="row step">
+              <span class="n" aria-hidden="true">{{ idx + 1 }}</span>
+              <label :for="`step-${idx}`" class="sr-only">Step {{ idx + 1 }}</label>
+              <textarea
+                :id="`step-${idx}`"
+                :name="`steps_${idx}_description`"
+                v-model="values.steps[idx].description"
+                @input="setFieldValue(`steps[${idx}].description`, $event.target.value)"
+                placeholder="What happens in this step?"
+                rows="2"
+                class="g-field step-description-input"
+              />
               <button
                 type="button"
+                class="icon-btn"
+                :aria-label="`Remove step ${idx + 1}`"
+                :disabled="stepFields.length === 1"
                 @click="removeStep(idx)"
-                class="text-red-500 hover:text-red-700 mt-2"
               >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                </svg>
+                <IconTrash2 class="w-4 h-4" />
               </button>
-            </div>
-            <button
-              type="button"
-              @click="addStep({ description: '' })"
-              class="flex items-center text-orange-500 hover:text-orange-700 mt-2"
-            >
-              <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-              </svg>
-              Add Step
-            </button>
-            <span class="text-red-500 text-xs mt-1" v-if="touched?.steps && errors.steps">{{ errors.steps }}</span>
-          </div>
+            </li>
+          </ol>
+          <span v-if="Object.keys(errors).some(k => k.startsWith('steps')) && submitCount > 0" class="g-error">Describe every step, or remove empty ones.</span>
+          <button type="button" class="add" @click="addNewStep"><IconPlus class="w-4 h-4" /> Add step</button>
         </section>
 
-        <!-- Pricing Section -->
-       
-        <section class="mb-6">
-          <h2 class="text-lg font-bold mb-4 pb-2 border-b border-gray-200">Pricing</h2>
-          <div class="flex items-center mb-2">
+        <!-- Price -->
+        <section class="fblock" aria-labelledby="s-price">
+          <h2 id="s-price">Price</h2>
+          <label class="switch">
             <input
-            type="checkbox"
-            id="premium-recipe"
-            :checked="values.isPremium"
-            @change="setFieldValue('isPremium', $event.target.checked)"
-            class="w-4 h-4 text-orange-500 rounded focus:ring-orange-500"
+              type="checkbox"
+              :checked="values.isPremium"
+              class="sr-only"
+              @change="setFieldValue('isPremium', $event.target.checked)"
             />
-            <label for="premium-recipe" class="ml-2 text-sm font-medium text-gray-700">Premium Recipe</label>
-          </div>
-          <p class="text-xs text-gray-500 mb-3">Charge users to access this recipe</p>
-          
-          <!-- Price Input (Conditional) -->
-          <div v-if="values.isPremium" class="mt-2 transition-all duration-200 ease-in-out">
-            <label class="block text-sm font-medium text-gray-700 mb-1">Price (ETB)*</label>
-            <div class="relative rounded-md shadow-sm">
-              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <span class="text-gray-500">ETB</span>
-              </div>
+            <span class="track" aria-hidden="true"><span class="thumb" /></span>
+            <span>
+              <span class="switch-title">Charge for this recipe</span>
+              <span class="help">People pay once, in birr, through Chapa. Leave this off to share it free.</span>
+            </span>
+          </label>
+
+          <div v-if="values.isPremium" class="price">
+            <label for="price" class="g-label">Price *</label>
+            <div class="price-field">
+              <span aria-hidden="true">ETB</span>
               <input
-              name="price"
-              :value="values.price"
-              @input="handlePriceInput($event)"
-              type="number"
-              min="1"
-              placeholder="Enter amount"
-              class="block w-full pl-12 pr-3 py-2 border bg-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                id="price"
+                name="price"
+                :value="values.price"
+                @input="handlePriceInput($event)"
+                type="number"
+                min="1"
+                inputmode="decimal"
+                class="g-field"
+                :aria-invalid="!!err('price')"
               />
             </div>
-            <span class="text-red-500 text-xs mt-1" v-if="touched?.price && errors.price">{{ errors.price }}</span>
+            <span v-if="err('price')" class="g-error">{{ err('price') }}</span>
           </div>
         </section>
 
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="isSubmitting"
-          class="w-full cursor-pointer bg-orange-500 text-white py-3 px-4 rounded-md hover:bg-orange-600 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-        >
-          <svg v-if="isSubmitting" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          {{ isSubmitting ? 'Submitting Recipe...' : 'Submit Recipe' }}
-        </button>
+        <div class="submit-row">
+          <button type="submit" :disabled="isSubmitting" class="g-btn g-btn-primary submit">
+            <span v-if="isSubmitting" class="spinner" aria-hidden="true" />
+            {{ isSubmitting ? 'Publishing…' : 'Publish recipe' }}
+          </button>
+        </div>
       </form>
-      
     </div>
   </div>
-  
 </template>
 
+<style scoped>
+.page { padding: 7rem 0 7rem; }
+.layout {
+  display: grid;
+  grid-template-columns: 20rem 1fr;
+  gap: 4rem;
+  align-items: start;
+}
+.intro { position: sticky; top: 7rem; }
+.back { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; margin-bottom: 1.5rem; }
+.back:hover { color: var(--color-orange); }
+h1 { font-size: clamp(2.8rem, 5vw, 4.2rem); line-height: 0.98; }
+.intro p { margin-top: 1rem; color: rgba(0, 0, 0, 0.75); }
+.intro .req { font-size: 0.9rem; color: rgba(0, 0, 0, 0.55); }
+
+.form { display: grid; gap: 1.25rem; }
+.fblock {
+  display: grid;
+  gap: 1.25rem;
+  padding: 2rem;
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+.fblock h2 { font-size: 1.9rem; }
+.fblock .g-field { background: #ffffff; }
+.fblock .g-field:focus { background: #ffffff; }
+.help { display: block; font-size: 0.92rem; color: rgba(0, 0, 0, 0.65); margin-top: -0.5rem; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+select.g-field { appearance: auto; cursor: pointer; }
+
+.seg {
+  display: flex;
+  padding: 0.25rem;
+  border-radius: var(--radius-card);
+  border: 1.5px solid rgba(0, 0, 0, 0.18);
+}
+.seg-opt {
+  flex: 1;
+  padding: 0.55rem 0.5rem;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 500;
+  cursor: pointer;
+}
+.seg-opt:hover { background: rgba(0, 0, 0, 0.06); }
+.seg-opt.on { background: var(--color-ink); color: var(--color-card); }
+.seg-opt:has(input:focus-visible) { outline: 3px solid var(--color-honey); outline-offset: 1px; }
+
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 2rem;
+  border-radius: var(--radius-card);
+  border: 2px dashed rgba(0, 0, 0, 0.25);
+  color: rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.drop:hover { border-color: var(--color-ink); background: rgba(0, 0, 0, 0.03); }
+.drop-main { font-weight: 600; color: var(--color-ink); margin-top: 0.4rem; }
+.drop-sub { font-size: 0.9rem; }
+#image-upload:focus-visible + .drop, .drop:focus-within { outline: 3px solid var(--color-honey); }
+
+.previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; }
+.preview { position: relative; aspect-ratio: 1; border-radius: var(--radius-card); overflow: hidden; }
+.preview img { width: 100%; height: 100%; object-fit: cover; }
+.cover {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-honey);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.remove {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--color-card);
+  cursor: pointer;
+}
+.remove:hover { color: var(--color-orange); }
+
+.rows { display: grid; gap: 0.6rem; }
+.row { display: grid; grid-template-columns: 8rem 1fr auto; gap: 0.6rem; align-items: start; }
+.row.step { grid-template-columns: 2rem 1fr auto; }
+.n { font-family: var(--font-display); font-size: 1.8rem; line-height: 1; color: var(--color-orange); padding-top: 0.5rem; }
+.row textarea { resize: vertical; }
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 12px;
+  color: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) { background: rgba(237, 115, 40, 0.08); color: var(--color-orange); }
+.icon-btn:disabled { opacity: 0.3; cursor: default; }
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(0, 0, 0, 0.25);
+  font-weight: 600;
+  cursor: pointer;
+}
+.add:hover { border-color: var(--color-ink); }
+
+.switch { display: flex; gap: 1rem; align-items: flex-start; cursor: pointer; }
+.switch-title { display: block; font-weight: 600; margin-bottom: 0.55rem; }
+.track {
+  flex-shrink: 0;
+  position: relative;
+  width: 3.2rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.2);
+  transition: background-color 0.2s;
+}
+.thumb {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.switch input:checked + .track { background: var(--color-sage); }
+.switch input:checked + .track .thumb { transform: translateX(1.4rem); }
+.switch input:focus-visible + .track { outline: 3px solid var(--color-honey); outline-offset: 2px; }
+.price { max-width: 16rem; }
+.price-field { position: relative; }
+.price-field span { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); font-weight: 600; color: rgba(0, 0, 0, 0.6); }
+.price-field input { padding-left: 3.4rem; }
+
+.submit-row { display: flex; justify-content: flex-end; margin-top: 0.5rem; }
+.submit { min-width: 14rem; min-height: 3.4rem; font-size: 1.05rem; }
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; gap: 2rem; }
+  .intro { position: static; }
+}
+@media (max-width: 600px) {
+  .page { padding-top: 6rem; }
+  .fblock { padding: 1.4rem; border-radius: var(--radius-card); }
+  .two { grid-template-columns: 1fr; }
+  .row { grid-template-columns: 5.5rem 1fr auto; }
+  .submit { width: 100%; }
+}
+</style>
