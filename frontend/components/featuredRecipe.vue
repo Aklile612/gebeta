@@ -1,142 +1,151 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRuntimeConfig } from '#imports'
-import vegs from '~/assets/css/images/vegs.png'
-import { useRouter } from 'vue-router'
-
+const gql = useGraphql()
 const loading = ref(true)
 const errorMessage = ref('')
 const recipes = ref([])
-const router = useRouter()
-const config = useRuntimeConfig()
-const GRAPHQL_URL = config.public?.graphqlUrl || 'https://gebeta-app.hasura.app/v1/graphql'
-const HASURA_ADMIN_SECRET = '5zghjagw4B9BsAy7grRxTOxrtrL6o5ivzSSPuXpwW4z1AXyS5hN3xo06T4HEBllw'
 
 const QUERY = `
-  query MyQuery {
-    recipes(order_by: {created_at:desc}, limit: 3) {
+  query LatestRecipes {
+    recipes(order_by: {created_at: desc}, limit: 5) {
       id
       title
       description
       cook_time_minutes
+      prep_time_minutes
       featured_image
-      recipe_ratings_aggregate {
-        aggregate {
-          avg {
-            rating
-          }
-        }
-      }
-      user {
-        full_name
-      }
+      is_paid
+      price
+      recipe_ratings_aggregate { aggregate { avg { rating } } }
+      user { full_name }
     }
   }
 `
 
-function truncate(text, max = 80) {
-  if (!text) return ''
-  return text.length > max ? text.slice(0, max) + '…' : text
-}
-
 onMounted(async () => {
   try {
-    const headers = { 'Content-Type': 'application/json' }
-    if (HASURA_ADMIN_SECRET) headers['x-hasura-admin-secret'] = HASURA_ADMIN_SECRET
-
-    const res = await fetch(GRAPHQL_URL, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ query: QUERY })
-    })
-    const data = await res.json()
-    if (data.errors) throw new Error(data.errors?.[0]?.message || 'Failed to load recipes')
-
-    // Add independent like/bookmark states for each recipe
-    recipes.value = (data.data?.recipes || []).map(r => ({
-      ...r,
-      isLiked: false,
-      isBookmarked: false
-    }))
+    const data = await gql(QUERY)
+    recipes.value = data?.recipes || []
   } catch (err) {
-    errorMessage.value = err?.message || 'Unexpected error loading recipes'
+    errorMessage.value = err?.message || 'Could not load recipes.'
   } finally {
     loading.value = false
   }
 })
-
-const goToRecipe = (id) => router.push(`/recipes/${id}`)
 </script>
 
 <template>
-  <div class="w-full h-[97vh] bg-[#fae3cd]">
-    <div class="mx-[30vw] pt-[40px]">
-      <h1 class="mb-5 text-4xl ml-[7vw] font-serif font-bold">Featured Recipes</h1>
-      <p class="text-lg font-semibold ml-5 text-gray-500 -mt-2">
-        Discover the most loved recipe from the community
-      </p>
-    </div>
+  <section class="fresh" aria-labelledby="fresh-title">
+    <Wave color="var(--color-orange)" />
+    <div class="band">
+      <Blob class="blob" :shape="2" color="var(--color-honey)" />
+      <Botanical kind="tomato" class="art" />
+      <div class="g-wrap inner">
+        <div class="head">
+          <div>
+            <h2 id="fresh-title">Just shared</h2>
+            <p class="g-script">still warm from someone's kitchen</p>
+          </div>
+          <NuxtLink to="/recipes" class="g-btn g-btn-primary">See all recipes</NuxtLink>
+        </div>
 
-    <div class="ml-10 flex gap-10 justify-center mt-12">
-      <div
-        v-for="recipe in recipes"
-        :key="recipe.id"
-        class="relative card card-md bg-white w-80 h-[55vh] shadow-sm rounded-xl overflow-hidden cursor-pointer"
-        @click="goToRecipe(recipe.id)"
-      >
-        <figure class="relative">
-          <img
-            class="w-full h-[180px] object-cover hover:scale-110 transition-all rounded-lg"
-            :src="recipe.featured_image || vegs"
-            :alt="recipe.title"
-            @error="($event) => ($event.target.src = vegs)"
+        <div v-if="loading" class="fresh-grid" aria-busy="true">
+          <div v-for="i in 5" :key="i" class="ghost" :class="{ lead: i === 1 }">
+            <div class="ghost-photo" />
+            <div class="ghost-line" />
+            <div class="ghost-line short" />
+          </div>
+        </div>
+
+        <p v-else-if="errorMessage" class="note">
+          Recipes didn't load ({{ errorMessage }}). Refresh the page to try again.
+        </p>
+
+        <p v-else-if="!recipes.length" class="note">
+          No recipes yet. <NuxtLink to="/addRecipe" class="underline">Share the first one.</NuxtLink>
+        </p>
+
+        <div v-else class="fresh-grid">
+          <RecipeCard
+            v-for="(r, i) in recipes"
+            :key="r.id"
+            :recipe="r"
+            :size="i === 0 ? 'lg' : 'md'"
+            :class="{ lead: i === 0 }"
           />
-
-          <div class="absolute top-2 left-2 z-10">
-            <button class="w-7 h-7 transition-all" @click.stop="recipe.isLiked = !recipe.isLiked">
-              <IconHeart :class="[recipe.isLiked ? 'text-red-500' : '']" class="w-5 h-5 hover:scale-110 transition-all drop-shadow"/>
-            </button>
-          </div>
-
-          <div class="absolute top-2 w-8 h-8 right-2 z-10">
-            <button @click.stop="recipe.isBookmarked = !recipe.isBookmarked">
-              <IconBookmark :class="[recipe.isBookmarked ? 'text-blue-500' : '']" class="w-5 h-5 hover:scale-110 transition-all drop-shadow"/>
-            </button>
-          </div>
-        </figure>
-
-        <div class="card-body p-4 pt-2">
-          <div class="flex items-center gap-1 text-sm text-yellow-500">
-            <IconStar class="w-4 h-4" />
-            <span class="text-xs font-medium">{{ Number(recipe.recipe_ratings_aggregate.aggregate.avg.rating ?? 0).toFixed(1) }}</span>
-          </div>
-
-          <div class="flex items-center justify-between mt-1">
-            <h2 class="text-md font-bold text-gray-800">{{ recipe.title }}</h2>
-            
-          </div>
-
-          <p class="text-sm text-gray-600 mt-1">{{ truncate(recipe.description, 80) }}</p>
-
-          <div class="flex items-center justify-between mt-1 text-xs text-gray-500">
-            <div class="flex items-center gap-1">
-              <IconUsers class="w-4 h-4 text-gray-500" />
-              <span>By {{ recipe.user?.full_name || 'Unknown' }}</span>
-            </div>
-            <div class="flex items-center gap-1">
-              <IconClock9 class="w-4 h-4" />
-              <span>{{ recipe.cook_time_minutes || 0 }} min</span>
-            </div>
-          </div>
         </div>
       </div>
     </div>
-
-    <div v-if="loading && recipes.length === 0" class="text-center text-orange-400 text-2xl py-10">
-      Loading recipes…
-    </div>
-    <div v-else-if="errorMessage && recipes.length === 0" class="text-center text-red-500 py-10">
-      {{ errorMessage }}
-    </div>
-  </div>
+    <Wave color="var(--color-orange)" flip :variant="1" />
+  </section>
 </template>
+
+<style scoped>
+.band {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-orange);
+  padding: 2.5rem 0 4.5rem;
+}
+.inner { position: relative; }
+.blob {
+  position: absolute;
+  width: 520px;
+  left: -180px;
+  top: 30%;
+  transform: rotate(30deg);
+}
+.art {
+  position: absolute;
+  width: 300px;
+  left: 44%;
+  top: -24px;
+  color: var(--color-indigo);
+  transform: rotate(8deg);
+}
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+h2 { font-size: clamp(3rem, 6vw, 5.4rem); }
+.head .g-script { margin-top: 0.5rem; }
+
+/* newest recipe gets half the row; the next four sit in a 2x2 beside it */
+.fresh-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 1.75rem;
+  align-items: stretch;
+}
+.fresh-grid > * { min-width: 0; }
+.fresh-grid > .lead { grid-row: span 2; }
+.fresh-grid > .lead :deep(.photo) { flex: 1; aspect-ratio: auto; min-height: 320px; }
+.fresh-grid > .lead :deep(.body) { flex: none; }
+
+.note {
+  padding: 3rem 0;
+  font-size: 1.1rem;
+  color: var(--color-indigo);
+}
+
+.ghost { padding: 0.75rem; border-radius: var(--radius-card); background: #fff; }
+.ghost-photo { aspect-ratio: 4 / 3; border-radius: 4px; background: var(--color-paper); }
+.ghost-line { height: 1.1rem; margin-top: 1rem; border-radius: 6px; background: var(--color-paper); width: 80%; }
+.ghost-line.short { width: 45%; height: 0.8rem; }
+.ghost > * { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .ghost > * { animation: none; } }
+
+@media (max-width: 960px) {
+  .fresh-grid { grid-template-columns: 1fr 1fr; }
+  .fresh-grid > .lead { grid-column: 1 / -1; grid-row: auto; }
+  .fresh-grid > .lead :deep(.photo) { flex: none; aspect-ratio: 4 / 3; }
+  .art { width: 200px; left: auto; right: -60px; top: -40px; }
+}
+@media (max-width: 560px) {
+  .head { flex-direction: column; align-items: flex-start; }
+  .fresh-grid { grid-template-columns: 1fr; }
+}
+</style>
