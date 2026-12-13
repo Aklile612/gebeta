@@ -1,8 +1,7 @@
 <template>
-  <NuxtLayout>
-    <div class="bg-white min-h-screen">
+  <UApp :toaster="{ position: 'top-right' }">
+    <NuxtLayout>
       <NuxtPage />
-    </div>
-    <UNotifications :ui="{ position: 'top-0 right-0' }" />
-  </NuxtLayout>
+    </NuxtLayout>
+  </UApp>
 </template>
