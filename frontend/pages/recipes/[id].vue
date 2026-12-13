@@ -1,293 +1,21 @@
-<template>
-  <div class="min-h-screen bg-gray-50">
-    <!-- Recipe Header -->
-    <div class="relative h-96 bg-white">
-      <img v-if="recipe.featured_image" 
-      :src="recipe.featured_image" 
-      :alt="recipe.title" 
-      class="w-full h-full object-cover" />
-      <div class=""></div>
-      <div class="absolute bottom-0 left-0 right-0 p-6 text-white">
-        <div class="max-w-4xl mx-auto">
-          <nav class="mb-4">
-            <NuxtLink to="/recipes" class="flex items-center text-white hover:text-orange-300">
-              <IconArrowLeft  class="w-5 h-5 text-white mr-2" />
-              Back to recipes
-            </NuxtLink>
-          </nav>
-          <h1 class="text-4xl font-bold mb-2">{{ recipe.title }}</h1>
-          <p class="text-xl mb-4">{{ recipe.description }}</p>
-          <div class="flex flex-wrap gap-6 text-sm">
-            <div class="flex items-center">
-              <IconClock  class="w-5 h-5 mr-2" />
-              <span>{{ recipe.cook_time_minutes }} mins</span>
-            </div>
-            <div class="flex items-center">
-              <IconUser  class="w-5 h-5 mr-2" />
-              <span>By {{ recipe.user?.full_name }}</span>
-            </div>
-            <div v-if="averageRating" class="flex items-center">
-              <IconStar  class="w-5 h-5 mr-1 text-yellow-400" />
-              <span>{{ averageRating.toFixed(1) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Recipe Content -->
-    <div class="max-w-4xl mx-auto px-4 py-8">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Left Column - Ingredients -->
-        <div class="lg:col-span-1">
-          <div class="bg-white rounded-lg shadow-md p-6 sticky top-4">
-            <h2 class="text-2xl font-bold mb-4">Ingredients</h2>
-            <div class="space-y-3">
-              <div 
-                v-for="(ingredient, index) in recipe.ingredients" 
-                :key="index"
-                class="flex items-center p-2 rounded hover:bg-gray-50"
-              >
-                <input type="checkbox" :id="`ingredient-${index}`" class="mr-3">
-                <label :for="`ingredient-${index}`" class="flex-1 cursor-pointer">
-                  <span class="font-medium">{{ ingredient.quantity }}</span>
-                  <span class="ml-2">{{ ingredient.name }}</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="mt-6 space-y-3">
-              <button 
-                class="w-full bg-green-500 text-white py-2 px-4 rounded-lg font-medium hover:bg-green-600 transition"
-              >
-                Start Cooking
-              </button>
-              <button class="w-full border border-gray-300 py-2 px-4 rounded-lg font-medium hover:bg-gray-50 transition">
-                Save to Favorites
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Column - Instructions -->
-        <div class="lg:col-span-2">
-          <div class="bg-white rounded-lg shadow-md p-6 mb-6">
-            <h2 class="text-2xl font-bold mb-6">Instructions</h2>
-            <div class="space-y-6">
-              <div 
-                v-for="step in sortedSteps" 
-                :key="step.step_number"
-                class="flex gap-4"
-              >
-                <div class="flex-shrink-0 w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center font-bold">
-                  {{ step.step_number }}
-                </div>
-                <div class="flex-1">
-                  <p class="mb-3">{{ step.description }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Additional Images -->
-          <div v-if="recipe.recipe_images?.length" class="bg-white rounded-lg shadow-md p-6 mb-6">
-            <h3 class="text-xl font-bold mb-4">Gallery</h3>
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-              <img 
-                v-for="(image, index) in recipe.recipe_images" 
-                :key="index"
-                :src="image.image_url" 
-                :alt="`${recipe.title} image ${index + 1}`"
-                class="rounded-lg w-full h-32 object-cover cursor-pointer hover:opacity-80 transition"
-                @click="openImageModal(image.image_url)"
-              />
-            </div>
-          </div>
-
-          <!-- Chef Info -->
-          <div class="bg-white rounded-lg shadow-md p-6">
-            <h3 class="text-xl font-bold mb-4">About the Chef</h3>
-            <div class="flex items-center gap-4">
-              <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center">
-                <User  class="w-8 h-8 text-orange-500" />
-              </div>
-              <div>
-                <h4 class="font-bold text-lg">{{ recipe.user?.full_name }}</h4>
-                <p class="text-gray-600">Recipe creator</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Comments -->
-          <div v-if="sortedComments.length" class="bg-white rounded-lg shadow-md p-6 mt-6">
-            <h3 class="text-xl font-bold mb-4">Comments</h3>
-            <div class="space-y-4">
-                <div v-for="comment in sortedComments" :key="comment.id" class="border-b pb-4 last:border-b-0">
-                <div class="flex justify-between items-start mb-2">
-                    <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
-                        <IconUser class="w-4 h-4 text-gray-600" />
-                    </div>
-                    <span class="font-medium">{{ comment.user?.full_name || 'Anonymous' }}</span>
-                    </div>
-                    <span class="text-sm text-gray-500">{{ formatDate(comment.created_at) }}</span>
-                </div>
-                <p class="text-gray-700">{{ comment.comment }}</p>
-                </div>
-            </div>
-          </div>
-          <!-- add comment -->
-           <div class="bg-white rounded-lg shadow-md p-6 mt-6">
-      <h3 class="text-xl font-bold mb-4">Add a Comment</h3>
-      <form @submit.prevent="onSubmit" class="space-y-4">
-        <div>
-          <textarea
-            v-model="comment"
-            v-bind="commentAttrs"
-            placeholder="Share your thoughts about this recipe..."
-            rows="4"
-            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
-            :class="{ 'border-red-500': errors.comment }"
-          ></textarea>
-          <div v-if="errors.comment" class="text-red-500 text-xs mt-1">{{ errors.comment }}</div>
-        </div>
-        
-        <button
-          type="submit"
-          :disabled="isSubmitting"
-          class="bg-orange-500 hover:bg-orange-600 text-white py-2 px-6 rounded-md font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {{ isSubmitting ? 'Posting...' : 'Post Comment' }}
-        </button>
-      </form>
-    </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Image Modal -->
-    <div v-if="selectedImage" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4" @click="selectedImage = null">
-      <div class="max-w-4xl max-h-full">
-        <img :src="selectedImage" :alt="recipe.title" class="max-w-full max-h-full object-contain">
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
 import { useForm } from 'vee-validate'
 import * as yup from 'yup'
 import { useAuthStore } from '~/stores/auth'
-// Define route parameter
+import fallback from '~/assets/css/images/vegs.png'
+
 const route = useRoute()
 const recipeId = route.params.id
 const authStore = useAuthStore()
-const config = useRuntimeConfig()
-const GRAPHQL_URL = config.public?.graphqlUrl || 'https://gebeta-app.hasura.app/v1/graphql'
-const HASURA_ADMIN_SECRET = '5zghjagw4B9BsAy7grRxTOxrtrL6o5ivzSSPuXpwW4z1AXyS5hN3xo06T4HEBllw'
+const gql = useGraphql()
 
-// Recipe data
-const recipe = ref({})
+const recipe = ref(null)
 const loading = ref(true)
 const errorMessage = ref('')
+const commentError = ref('')
 const selectedImage = ref(null)
+const checked = ref(new Set())
 
-
-const schema = yup.object({
-  comment: yup.string().required('Comment is required').min(5, 'Comment must be at least 5 characters').max(500, 'Comment too long')
-})
-// Comment form setup
-const { defineField, handleSubmit, errors, isSubmitting, resetForm } = useForm({
-  validationSchema: schema
-})
-const [comment, commentAttrs] = defineField('comment')
-const fetchRecipeData = async () => {
-  if (!isValidRecipeId.value) {
-    errorMessage.value = 'Invalid recipe ID'
-    loading.value = false
-    return
-  }
-
-  loading.value = true
-  try {
-    const headers = { 
-      'Content-Type': 'application/json',
-      'x-hasura-admin-secret': HASURA_ADMIN_SECRET
-    }
-
-    const res = await fetch(GRAPHQL_URL, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ 
-        query: RECIPE_QUERY,
-        variables: { id: recipeId  }
-      })
-    })
-
-    const data = await res.json()
-
-    if (data.errors) {
-      throw new Error(data.errors?.[0]?.message || 'Failed to load recipe')
-    }
-
-    if (!data.data?.recipes_by_pk) {
-      throw new Error('Recipe not found')
-    }
-
-    recipe.value = data.data.recipes_by_pk
-
-  } catch (err) {
-    errorMessage.value = err?.message || 'Unexpected error loading recipe'
-    console.error('Error loading recipe:', err)
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(() => {
-  authStore.loadToken()
-})
-// Call it onMounted
-onMounted(fetchRecipeData)
-
-// Comment submission handler
-const onSubmit = handleSubmit(async (values) => {
-  try {
-    // Check if user is authenticated
-    if (!authStore.isAuthenticated) {
-      errorMessage.value = 'Please log in to post a comment'
-      return
-    }
-    const formData = new FormData()
-    formData.append('comment', values.comment)
-
-
-    const response = await $fetch(`http://localhost:8081/comment_recipes/${recipeId}`, {
-      method: 'POST',
-      headers: {
-        
-        'Authorization': `Bearer ${authStore.token}`
-      },
-      body:  formData
-    })
-    
-    console.log('Comment posted successfully:', response)
-    
-    // Refresh the recipe data to show the new comment
-    await fetchRecipeData()
-    
-    // Reset the form
-    resetForm()
-    
-  } catch (error) {
-    console.error('Failed to post comment:', error)
-    errorMessage.value = error.data?.message || 'Failed to post comment'
-  }
-})
-// Validate recipeId
-const isValidRecipeId = computed(() => !!recipeId)
-
-// GraphQL query for single recipe
 const RECIPE_QUERY = `
   query GetRecipe($id: uuid!) {
     recipes_by_pk(id: $id) {
@@ -298,119 +26,446 @@ const RECIPE_QUERY = `
       prep_time_minutes
       featured_image
       created_at
-      recipe_ratings_aggregate {
-        aggregate {
-          avg {
-            rating
-          }
-        }
-      }
-      user {
-        full_name
-      }
-      recipe_images {
-        image_url
-      }
-      ingredients {
-        name
-        quantity
-      }
-      recipe_steps {
-        description
-        step_number
-      }
+      recipe_ratings_aggregate { aggregate { avg { rating } } }
+      user { full_name }
+      recipe_images { image_url }
+      ingredients { name quantity }
+      recipe_steps { description step_number }
       recipe_comments(order_by: {created_at: desc}) {
         id
         comment
         created_at
-        user {
-          full_name
-        }
+        user { full_name }
       }
     }
   }
 `
 
-// Computed properties
-const averageRating = computed(() => {
-  const rating = recipe.value.recipe_ratings_aggregate?.aggregate?.avg?.rating
-  return rating ? parseFloat(rating) : 0
-})
-
-const sortedSteps = computed(() => {
-  if (!recipe.value.recipe_steps) return []
-  return [...recipe.value.recipe_steps].sort((a, b) => a.step_number - b.step_number)
-})
-
-const sortedComments = computed(() => {
-  return (recipe.value.recipe_comments || []).map(c => ({
-    ...c,
-    id: c.id || crypto.randomUUID()  // fallback if id is missing
-  }))
-})
-
-
-// Methods
-const openImageModal = (imageUrl) => {
-  selectedImage.value = imageUrl
-}
-
-const formatDate = (dateString) => {
-  if (!dateString) return ''
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
-}
-
-// Fetch recipe data
-onMounted(async () => {
-  // Validate recipeId first
-  if (!isValidRecipeId.value) {
-    errorMessage.value = 'Invalid recipe ID'
+async function fetchRecipeData() {
+  if (!recipeId) {
+    errorMessage.value = 'This link is missing a recipe ID.'
     loading.value = false
     return
   }
-
   try {
-    const headers = { 
-      'Content-Type': 'application/json',
-      'x-hasura-admin-secret': HASURA_ADMIN_SECRET
-    }
-
-    const res = await fetch(GRAPHQL_URL, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ 
-        query: RECIPE_QUERY,
-        variables: { id: recipeId  }
-      })
-    })
-
-    const data = await res.json()
-    
-    if (data.errors) {
-      throw new Error(data.errors?.[0]?.message || 'Failed to load recipe')
-    }
-
-    if (!data.data?.recipes_by_pk) {
-      throw new Error('Recipe not found')
-    }
-
-    recipe.value = data.data.recipes_by_pk
-    
+    const data = await gql(RECIPE_QUERY, { id: recipeId })
+    if (!data?.recipes_by_pk) throw new Error('This recipe was not found. It may have been removed.')
+    recipe.value = data.recipes_by_pk
   } catch (err) {
-    errorMessage.value = err?.message || 'Unexpected error loading recipe'
-    console.error('Error loading recipe:', err)
+    errorMessage.value = err?.message || 'Could not load this recipe.'
   } finally {
     loading.value = false
   }
+}
+
+const onKey = (e) => { if (e.key === 'Escape') selectedImage.value = null }
+onMounted(() => {
+  authStore.loadToken()
+  fetchRecipeData()
+  window.addEventListener('keydown', onKey)
 })
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
+// Comment form
+const schema = yup.object({
+  comment: yup.string().required('Write a comment first').min(5, 'Comments need at least 5 characters').max(500, 'Keep it under 500 characters'),
+})
+const { defineField, handleSubmit, errors, isSubmitting, resetForm } = useForm({ validationSchema: schema })
+const [comment, commentAttrs] = defineField('comment')
+
+const onSubmit = handleSubmit(async (values) => {
+  commentError.value = ''
+  if (!authStore.isAuthenticated) {
+    commentError.value = 'login'
+    return
+  }
+  try {
+    const formData = new FormData()
+    formData.append('comment', values.comment)
+    await $fetch(`http://localhost:8081/comment_recipes/${recipeId}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authStore.token}` },
+      body: formData,
+    })
+    await fetchRecipeData()
+    resetForm()
+  } catch (error) {
+    commentError.value = error?.data?.message || 'Your comment wasn\'t posted. Try again in a moment.'
+  }
+})
+
+const averageRating = computed(() => {
+  const r = recipe.value?.recipe_ratings_aggregate?.aggregate?.avg?.rating
+  return r ? Number(r) : 0
+})
+const sortedSteps = computed(() =>
+  [...(recipe.value?.recipe_steps || [])].sort((a, b) => a.step_number - b.step_number))
+const ingredients = computed(() => recipe.value?.ingredients || [])
+const comments = computed(() => recipe.value?.recipe_comments || [])
+const gallery = computed(() => recipe.value?.recipe_images || [])
+
+function toggle(i) {
+  const s = new Set(checked.value)
+  s.has(i) ? s.delete(i) : s.add(i)
+  checked.value = s
+}
+
+const formatDate = (d) => d
+  ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+  : ''
+
+useHead(() => ({ title: recipe.value ? `${recipe.value.title} | Gebeta` : 'Recipe | Gebeta' }))
 </script>
 
+<template>
+  <div class="page">
+    <div class="g-wrap">
+      <NuxtLink to="/recipes" class="back">
+        <IconArrowLeft class="w-4 h-4" /> All recipes
+      </NuxtLink>
+
+      <!-- loading -->
+      <div v-if="loading" class="intro" aria-busy="true">
+        <div><div class="ghost-line big" /><div class="ghost-line" /><div class="ghost-line short" /></div>
+        <div class="photo g-photo ghost-photo" />
+      </div>
+
+      <!-- error -->
+      <div v-else-if="errorMessage" class="missing">
+        <h1>We couldn't open this recipe</h1>
+        <p>{{ errorMessage }}</p>
+        <NuxtLink to="/recipes" class="g-btn g-btn-primary">Browse other recipes</NuxtLink>
+      </div>
+
+      <template v-else-if="recipe">
+        <!-- intro -->
+        <section class="intro">
+          <div class="intro-copy">
+            <h1>{{ recipe.title }}</h1>
+            <p v-if="recipe.description" class="lede">{{ recipe.description }}</p>
+            <dl class="facts">
+              <div v-if="recipe.prep_time_minutes">
+                <dt>Prep</dt><dd>{{ recipe.prep_time_minutes }} min</dd>
+              </div>
+              <div v-if="recipe.cook_time_minutes">
+                <dt>Cook</dt><dd>{{ recipe.cook_time_minutes }} min</dd>
+              </div>
+              <div v-if="averageRating">
+                <dt>Rating</dt><dd>{{ averageRating.toFixed(1) }} <span class="out-of">/ 5</span></dd>
+              </div>
+            </dl>
+            <p v-if="recipe.user?.full_name" class="by">
+              <CookAvatar :name="recipe.user.full_name" size="2.5rem" />
+              <span>Shared by <strong>{{ recipe.user.full_name }}</strong></span>
+            </p>
+          </div>
+          <div class="photo g-photo">
+            <img
+              :src="recipe.featured_image || fallback"
+              :alt="recipe.title"
+              @error="(e) => (e.target.src = fallback)"
+            />
+          </div>
+        </section>
+
+        <!-- method -->
+        <section class="method">
+          <aside class="ingredients">
+            <div class="ing-head">
+              <h2>Ingredients</h2>
+              <span v-if="ingredients.length" class="ing-count">{{ checked.size }} / {{ ingredients.length }} ready</span>
+            </div>
+            <p v-if="!ingredients.length" class="muted">No ingredients listed.</p>
+            <ul>
+              <li v-for="(ing, i) in ingredients" :key="i">
+                <label :class="{ done: checked.has(i) }">
+                  <input type="checkbox" :checked="checked.has(i)" @change="toggle(i)" />
+                  <span class="qty">{{ ing.quantity }}</span>
+                  <span>{{ ing.name }}</span>
+                </label>
+              </li>
+            </ul>
+          </aside>
+
+          <div class="method-steps">
+            <h2>Method</h2>
+            <p v-if="!sortedSteps.length" class="muted">No steps listed.</p>
+            <ol>
+              <li v-for="step in sortedSteps" :key="step.step_number">
+                <span class="n" aria-hidden="true">{{ step.step_number }}</span>
+                <p>{{ step.description }}</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <!-- gallery -->
+        <section v-if="gallery.length" class="gallery" aria-labelledby="gallery-title">
+          <h2 id="gallery-title">Photos</h2>
+          <div class="gallery-grid">
+            <button
+              v-for="(image, index) in gallery"
+              :key="index"
+              type="button"
+              class="thumb"
+              :aria-label="`Open photo ${index + 1}`"
+              @click="selectedImage = image.image_url"
+            >
+              <img :src="image.image_url" :alt="`${recipe.title}, photo ${index + 1}`" loading="lazy" />
+            </button>
+          </div>
+        </section>
+
+        <!-- comments -->
+        <section class="talk" aria-labelledby="talk-title">
+          <h2 id="talk-title">
+            Comments <span v-if="comments.length" class="muted">({{ comments.length }})</span>
+          </h2>
+
+          <form class="comment-form" @submit.prevent="onSubmit">
+            <label for="comment" class="sr-only">Your comment</label>
+            <textarea
+              id="comment"
+              v-model="comment"
+              v-bind="commentAttrs"
+              rows="3"
+              placeholder="Cooked it? Changed something? Tell people how it went."
+              class="g-field"
+              :aria-invalid="!!errors.comment"
+            />
+            <span v-if="errors.comment" class="g-error">{{ errors.comment }}</span>
+            <p v-if="commentError === 'login'" class="g-error">
+              <NuxtLink to="/login" class="underline">Log in</NuxtLink> to post a comment.
+            </p>
+            <p v-else-if="commentError" class="g-error">{{ commentError }}</p>
+            <button type="submit" class="g-btn g-btn-primary" :disabled="isSubmitting">
+              {{ isSubmitting ? 'Posting…' : 'Post comment' }}
+            </button>
+          </form>
+
+          <p v-if="!comments.length" class="muted">No comments yet.</p>
+          <ul class="comments">
+            <li v-for="c in comments" :key="c.id">
+              <CookAvatar :name="c.user?.full_name || 'Guest'" size="2.5rem" />
+              <div>
+                <p class="c-head">
+                  <strong>{{ c.user?.full_name || 'Guest' }}</strong>
+                  <time :datetime="c.created_at">{{ formatDate(c.created_at) }}</time>
+                </p>
+                <p>{{ c.comment }}</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </div>
+
+    <!-- photo viewer -->
+    <div
+      v-if="selectedImage"
+      class="viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo"
+      @click="selectedImage = null"
+    >
+      <img :src="selectedImage" :alt="recipe?.title" />
+      <button type="button" class="viewer-close" aria-label="Close photo" @click="selectedImage = null">
+        <IconX class="w-6 h-6" />
+      </button>
+    </div>
+  </div>
+</template>
+
 <style scoped>
-.sticky {
+.page { padding: 7rem 0 7rem; }
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+}
+.back:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.intro {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 3.5rem;
+  align-items: end;
+}
+.intro h1 {
+  font-size: clamp(2.8rem, 6vw, 5rem);
+  line-height: 0.98;
+}
+.lede {
+  margin-top: 1.25rem;
+  font-size: 1.15rem;
+  max-width: 34rem;
+  color: rgba(0, 0, 0, 0.8);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.25rem;
+  margin-top: 2rem;
+}
+.facts dt { font-family: var(--font-label); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--color-muted); }
+.facts dd { font-family: var(--font-display); font-size: 2.4rem; letter-spacing: 0.04em; line-height: 1.1; color: var(--color-indigo); text-transform: uppercase; }
+.out-of { font-size: 1rem; color: rgba(0, 0, 0, 0.5); }
+.by {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.photo { aspect-ratio: 4 / 4.3; background: var(--color-line); }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+
+.method {
+  display: grid;
+  grid-template-columns: 22rem 1fr;
+  gap: 4rem;
+  margin-top: 5rem;
+  align-items: start;
+}
+h2 { font-size: 2.2rem; }
+.ingredients {
   position: sticky;
+  top: 6rem;
+  padding: 2rem;
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+.ing-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.ing-count { font-size: 0.9rem; color: rgba(0, 0, 0, 0.6); }
+.ingredients ul { display: grid; }
+.ingredients li + li { border-top: 1px dashed rgba(0, 0, 0, 0.2); }
+.ingredients label {
+  display: grid;
+  grid-template-columns: auto 5.5rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.7rem 0;
+  cursor: pointer;
+}
+.ingredients input {
+  appearance: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 6px;
+  border: 1.5px solid rgba(0, 0, 0, 0.4);
+  background: #ffffff;
+  transform: translateY(3px);
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+}
+.ingredients input::after {
+  content: "";
+  width: 0.35rem;
+  height: 0.6rem;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+  opacity: 0;
+}
+.ingredients input:checked { background: var(--color-sage); border-color: var(--color-sage); }
+.ingredients input:checked::after { opacity: 1; }
+.qty { font-weight: 600; }
+.done span { text-decoration: line-through; color: rgba(0, 0, 0, 0.45); }
+
+.method-steps ol { display: grid; gap: 2rem; margin-top: 1.5rem; }
+.method-steps li {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+.n {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-indigo);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1;
+  padding-top: 0.1em;
+  color: var(--color-indigo);
+}
+.method-steps li p { font-size: 1.1rem; max-width: 40rem; padding-top: 0.35rem; }
+
+.gallery { margin-top: 5rem; }
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.thumb { border-radius: var(--radius-card); overflow: hidden; aspect-ratio: 1; cursor: zoom-in; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
+.thumb:hover img { transform: scale(1.05); }
+
+.talk { margin-top: 5rem; max-width: 46rem; }
+.comment-form { display: grid; gap: 0.75rem; justify-items: start; margin: 1.5rem 0 2.5rem; }
+.comment-form textarea { resize: vertical; }
+.comments { display: grid; gap: 1.75rem; }
+.comments li { display: grid; grid-template-columns: auto 1fr; gap: 1rem; }
+.c-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: baseline; margin-bottom: 0.2rem; }
+.c-head time { font-size: 0.85rem; color: rgba(0, 0, 0, 0.55); }
+.muted { color: rgba(0, 0, 0, 0.6); }
+
+.missing { padding: 3rem 0; max-width: 34rem; }
+.missing h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); }
+.missing p { margin: 1rem 0 1.75rem; color: rgba(0, 0, 0, 0.75); }
+
+.ghost-photo, .ghost-line { background: rgba(0, 0, 0, 0.07); animation: pulse 1.4s ease-in-out infinite; }
+.ghost-line { height: 1.1rem; margin-top: 1rem; border-radius: 6px; width: 80%; }
+.ghost-line.big { height: 4rem; }
+.ghost-line.short { width: 45%; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: rgba(0, 0, 0, 0.9);
+}
+.viewer img { max-width: 100%; max-height: 90vh; border-radius: var(--radius-card); }
+.viewer-close {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--color-card);
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .intro { grid-template-columns: 1fr; gap: 2rem; }
+  .photo { order: -1; max-width: 32rem; }
+  .method { grid-template-columns: 1fr; gap: 3rem; }
+  .ingredients { position: static; }
+}
+@media (max-width: 600px) {
+  .page { padding-top: 6rem; }
+  .method-steps li { grid-template-columns: 2.5rem 1fr; }
+  .n { font-size: 2rem; }
 }
 </style>
