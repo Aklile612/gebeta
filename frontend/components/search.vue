@@ -1,136 +1,146 @@
 <script setup>
-import { ref, computed } from 'vue'
-import {
-  Combobox,
-  ComboboxInput,
-  ComboboxButton,
-  ComboboxOptions,
-  ComboboxOption,
-  TransitionRoot,
-} from '@headlessui/vue'
-import difficulty from './difficulty.vue'
-import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid' // or lucide icons
+const router = useRouter()
+const q = ref('')
+const tiles = [
+  { label: 'Pasta', q: 'pasta', img: '/photos/hero.jpg' },
+  { label: 'Salads', q: 'salad', img: '/photos/vegs.jpg' },
+  { label: 'Fish', q: 'fish', img: '/photos/footer.jpg' },
+  { label: 'Veggie plates', q: 'vegetable', img: '/photos/hero2.jpg' },
+  { label: 'Cakes', q: 'cake', img: '/photos/cake1.jpg' },
+]
 
-// Example categories, replace with real data from your backend or API
-const categories = ref([
-  { id: 1, name: 'Breakfast' },
-  { id: 2, name: 'Lunch' },
-  { id: 3, name: 'Dinner' },
-  { id: 4, name: 'Dessert' },
-  { id: 5, name: 'Snacks' },
-])
-
-const selectedCategory = ref(null) // ✅ correct use of ref
-const query = ref('')
-
-const filteredCategories = computed(() => {
-  if (!query.value) return categories.value
-  return categories.value.filter(category =>
-    category.name.toLowerCase().includes(query.value.toLowerCase())
-  )
-})
-watch(query, (val) => console.log("🔍 query updated:", val))
-watch(filteredCategories, (val) => console.log("📦 filtered:", val))
-watch(selectedCategory, (val) => console.log("✅ selected:", val))
-
+function go(term = q.value) {
+  const t = term.trim()
+  router.push(t ? { path: '/recipes', query: { q: t } } : '/recipes')
+}
 </script>
+
 <template>
-<div class="flex justify-center gap-10">
-    <div class="my-10">
-      <label class="input  bg-white border-black">
-      <svg class="h-[1em] opacity-50" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-        <g stroke-linejoin="round"
-            stroke-linecap="round"
-            stroke-width="2.5"
-            fill="none"
-            stroke="currentColor"
-        >
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.3-4.3"></path>
-          </g>
-      </svg>
-      <input type="search" class="grow bg-[#FFFEFC]" placeholder="Search Recipes..." />
-      <kbd class="kbd bg-[#FFFEFC] kbd-sm">⌘</kbd>
-      <kbd class="kbd bg-[#FFFEFC] kbd-sm">K</kbd>
-      </label>
-    </div>
-    
-    <div class=" flex mt-2 gap-6 ">
-        <!-- <p class="my-3 ml-20 font-serif">All catagories</p> -->
-        <div class=" bg-white mt-8 w-72">
-            <Combobox v-model="selectedCategory">
-            <div class="relative mt-1">
-            <div class="relative w-full cursor-default overflow-hidden rounded-lg bg-white text-left shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:ring-offset-2 focus-visible:ring-offset-teal-300 sm:text-sm"
-            >
-            <ComboboxInput
-              placeholder="Select a category"
-                class="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 text-gray-900 bg-slate-300 focus:ring-0"
-                :displayValue="(category) => category?.name || ''"
-                 @input="event => query.value = event.target.value"
-                
-            />
-            <ComboboxButton
-                class="absolute inset-y-0 right-0 flex items-center pr-2"
-            >
-                <ChevronUpDownIcon
-                class="h-5 w-5 text-gray-400"
-                aria-hidden="true"
-                />
-            </ComboboxButton>
-            </div>
-            <TransitionRoot
-            leave="transition ease-in duration-100"
-            leave-from="opacity-100"
-            leave-to="opacity-0"
-            @after-leave="query = ''"
-            >
-            <ComboboxOptions class="absolute mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm"
-            >
-                <div
-                v-if="filteredCategories.length === 0 && query !== ''"
-                class="relative cursor-default select-none px-4 py-2 text-gray-700"
-                >
-                Nothing found.
-                </div>
+  <section class="cravings" aria-labelledby="cravings-title">
+    <Botanical kind="olive" class="art" />
+    <div class="g-wrap">
+      <div class="head">
+        <div>
+          <h2 id="cravings-title">What are you in the mood for?</h2>
+          <p class="g-script">pick a plate, or type what's in the fridge</p>
+        </div>
+        <form role="search" class="field" @submit.prevent="go()">
+          <IconSearch class="w-5 h-5 icon" aria-hidden="true" />
+          <label for="home-search" class="sr-only">Search recipes</label>
+          <input id="home-search" v-model="q" type="search" placeholder="Search a dish or ingredient" autocomplete="off" />
+          <button type="submit" class="g-btn g-btn-primary">Search</button>
+        </form>
+      </div>
 
-                <ComboboxOption
-                v-for="category in filteredCategories"
-                as="template"
-                :key="category.id"
-                :value="category"
-                v-slot="{ selected, active }"
-                >
-                <li
-                    class="relative cursor-default select-none py-2 pl-10 pr-4"
-                    :class="{
-                    'bg-orange-300 text-white': active,
-                    'text-gray-900': !active,
-                    }"
-                >
-                    <span
-                    class="block truncate"
-                    :class="{ 'font-medium': selected, 'font-normal': !selected }"
-                    >
-                    {{ category.name }}
-                    </span>
-                    <span
-                    v-if="selected"
-                    class="absolute inset-y-0 left-0 flex items-center pl-3"
-                    :class="{ 'text-white': active, 'text-teal-600': !active }"
-                    >
-                    <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                    </span>
-                </li>
-                </ComboboxOption>
-            </ComboboxOptions>
-            </TransitionRoot>
-        </div>
-        </Combobox>
-        </div>
-        <div class="mt-7">
-            <difficulty/>
-        </div>
+      <ul class="tiles">
+        <li v-for="t in tiles" :key="t.q">
+          <NuxtLink :to="{ path: '/recipes', query: { q: t.q } }" class="tile">
+            <Tilt class="tile-photo" :max="10">
+              <img :src="t.img" alt="" loading="lazy" />
+            </Tilt>
+            <span class="tile-label">{{ t.label }}</span>
+          </NuxtLink>
+        </li>
+      </ul>
     </div>
-</div>
-
+  </section>
 </template>
+
+<style scoped>
+.cravings { position: relative; padding: 7rem 0 6rem; overflow: hidden; }
+.art {
+  position: absolute;
+  width: 260px;
+  right: -70px;
+  top: 2rem;
+  color: var(--color-indigo);
+  transform: rotate(-6deg);
+  opacity: 0.85;
+}
+.head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr minmax(18rem, 30rem);
+  align-items: end;
+  gap: 2rem;
+  margin-bottom: 3rem;
+}
+h2 { font-size: clamp(3rem, 6vw, 5.4rem); max-width: 11ch; }
+.head .g-script { margin-top: 0.6rem; }
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.35rem 0.35rem 3rem;
+  border-radius: var(--radius-btn);
+  background: #fff;
+  border: 1px solid #d9cfbf;
+}
+.field:focus-within { border-color: var(--color-indigo); box-shadow: 0 0 0 3px rgba(35, 67, 134, 0.15); }
+.icon { position: absolute; left: 1.15rem; color: var(--color-indigo); }
+input { flex: 1; min-width: 0; background: transparent; font-size: 1rem; padding: 0.5rem 0; outline: none; }
+input::placeholder { color: rgba(0, 0, 0, 0.42); }
+.field .g-btn { min-height: 2.9rem; padding: 0 1.5rem; }
+
+.tiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1.25rem;
+}
+.tile {
+  display: block;
+  padding: 0.5rem 0.5rem 0.9rem;
+  border-radius: var(--radius-card);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.tiles li:nth-child(odd) .tile { transform: rotate(-1.5deg); }
+.tiles li:nth-child(even) .tile { transform: rotate(1.5deg) translateY(10px); }
+.tiles li .tile:hover { transform: rotate(0) translateY(-6px); }
+.tile-photo {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.tile-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.05);
+}
+.tile-label {
+  display: block;
+  margin-top: 0.8rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-indigo);
+}
+@media (max-width: 960px) {
+  .head { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 560px) {
+  .cravings { padding: 4.5rem 0 3rem; }
+  .art { width: 160px; right: -60px; top: 1rem; opacity: 0.5; }
+  .tiles {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 44%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 0.5rem 0.25rem 1.5rem;
+  }
+  .tiles li { scroll-snap-align: start; }
+  .field .g-btn { padding: 0 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiles li .tile, .tiles li .tile:hover { transform: none; }
+}
+</style>
